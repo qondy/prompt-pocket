@@ -2,10 +2,16 @@
 @import 'reset';
 @import 'base';
 @import 'app';
+@import 'souieba';
 
 /* iOS Safari: inputへのフォーカス時の自動拡大を防ぐ(16px未満だと発生) */
 @media (max-width: 480px) {
   input, textarea, select {
     font-size: 16px !important;
   }
+}
+
+// 「そういえば、これ」カード
+:root {
+  --souieba-accent: #1e8449;
 }

@@ -1,3 +1,4 @@
+import { daysAgoOf, olderThan, renderSouieba, resetSouieba } from './souieba';
 import { User } from 'firebase/auth';
 import { onAuthChange, loginWithGoogle, logout } from './auth';
 import { showToast, openOverlay, closeOverlay, textEl, iconEl, button } from './ui';
@@ -481,7 +482,42 @@ function renderViewToggle(): void {
   promptList.classList.toggle('prompt-list--rows', state.view === 'list');
 }
 
+// しばらく使っていないプロンプトを、1日1件だけ聞き返す
+function renderRecall(): void {
+  const box = document.getElementById('souieba-box');
+  if (!box || !state.uid || !state.loaded) return;
+  renderSouieba({
+    box,
+    storageKey: `prompt-pocket-souieba:${state.uid}`,
+    heading: 'そういえば、こんなプロンプトがありました',
+    items: state.prompts.filter((p) => olderThan(p.lastCopiedAt ?? p.createdAt, 14)),
+    idOf: (p) => p.id,
+    view: (p) => ({
+      title: p.title,
+      meta: p.lastCopiedAt ? `最後にコピーしたのは${daysAgoOf(p.lastCopiedAt)}日前` : 'まだ一度もコピーしていません',
+      note: p.memo || p.body,
+    }),
+    actions: [{
+      label: 'コピーする',
+      track: 'souieba_copy',
+      primary: true,
+      run: (p) => {
+        const vars = extractVars(p.body);
+        if (vars.length) {
+          openFill(p, vars);
+          return '変数を入力して、コピーしてください。';
+        }
+        return doCopy(p, p.body).then((ok) => {
+          if (!ok) throw new Error('copy failed');
+          return 'コピーしました。そのまま貼り付けて使えます。';
+        });
+      },
+    }],
+  });
+}
+
 function renderList(): void {
+  renderRecall();
   loadingEl.classList.toggle('hidden', state.loaded);
   if (!state.loaded) {
     promptList.replaceChildren();
@@ -1004,6 +1040,7 @@ function handleUser(user: User | null): void {
   state.foldersLoaded = false;
   state.uid = user?.uid ?? null;
   state.expanded.clear();
+  resetSouieba(document.getElementById('souieba-box'));
   [editorOverlay, fillOverlay, folderOverlay, discardOverlay, confirmOverlay].forEach(closeOverlay);
 
   if (!user) {
